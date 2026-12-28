@@ -1,0 +1,30 @@
+# Problems log
+
+## Step 1: read-only API
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| Commands could not run on the laptop | The laptop lacks the 17 GB of free disk the remote shell needs (same as Project 1) | Built and tested in Claude's cloud workspace; Claude Code on the laptop runs the handover |
+| The cloud copy of the database was empty after a pause | The workspace's PostgreSQL had restarted without the old database | Rebuilt it from Project 1's 4 raw snapshots: same 15,356 readings and 567 stations |
+| `ALTER ROLE ... PASSWORD %s` cannot take a parameter | PostgreSQL only accepts parameters in SELECT/INSERT/UPDATE/DELETE-type statements | `psycopg.sql.Literal` quotes the password safely |
+| `GRANT CONNECT ON DATABASE aqi` would fail on test databases | The database name was fixed in the SQL | `format('... %I', current_database())` inside a `DO` block |
+| Lines too long and import order | ruff rules E501 and I001 | Split long SQL strings; `ruff check --fix` |
+| Groq's free limits are lower than expected | Groq's rate-limit page now shows about 100 requests a day per model | Decided in Step 3: the code works with any OpenAI-compatible provider, and tests use a fake model |
+
+## Step 2: API keys and rate limiting
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| The cloud database stopped between steps | The workspace's PostgreSQL service stops when the workspace restarts | `service postgresql start`; the data was still there (15,356 readings) |
+| A test expected `InsufficientPrivilege` but got `ReadOnlySqlTransaction` | `SET default_transaction_read_only = off` ran inside a transaction that had already started read-only | `conn.commit()` after the `SET`, so the next statement starts a new transaction |
+| `python scripts/manage_keys.py` failed with `No module named 'app'` | Running a file by path puts only `scripts/` on the import path | Run it as a module: `python -m scripts.manage_keys` |
+| A first draft also compared hashes with `hmac.compare_digest` | Looked like timing-attack protection, but the database had already compared the hashes | Removed it; the code comment explains why lookup by hash is enough |
+
+## Step 3: LLM client
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| No real model could be called while building | No provider key exists yet, and the project must stay at ₹0 | The client is tested against `httpx.MockTransport`, a fake HTTP server; a live call is a separate check once a free key is in `.env` |
+| Groq's free plan allows about 100 calls a day | Free-tier limit | `DailyBudget` stops at 90 calls, so a demo never hits the provider's cap mid-way |
+| Provider error messages can repeat request details | Some APIs echo the request in their error body | Errors keep only the HTTP status code; a test checks the key never appears |
+| `httpx` was only a test dependency | Step 1 used it only through FastAPI's TestClient | Moved to `requirements.txt`, since the app now uses it |

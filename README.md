@@ -1,0 +1,94 @@
+# AI Data Assistant API
+
+An API that answers questions about India's hourly air-quality readings, built on the
+database from [Project 1: aqi-pipeline](https://github.com/SMMeera768/aqi-pipeline).
+The goal is plain-English questions ("Which Delhi stations had the highest PM2.5 last
+night?") answered from real data, with guardrails so the AI can never change or overload
+the database.
+
+## Status
+
+| Step | What it adds | Status |
+| --- | --- | --- |
+| 1 | FastAPI read-only API, `aqi_reader` database role | Done |
+| 2 | API keys and rate limiting | Done |
+| 3 | LLM client (free provider, fake model for tests) | Done |
+| 4 | Text-to-SQL with guardrails (sqlglot) | Not started |
+| 5 | RAG over project notes with pgvector | Not started |
+| 6 | `/ask` endpoint: route each question to SQL or RAG | Not started |
+| 7 | Evaluation set run in CI | Not started |
+| 8 | MCP server | Not started |
+| 9 | Streamlit chat page | Not started |
+| 10 | Docker image and deployment | Not started (deploy waits on AWS) |
+
+## Endpoints
+
+| Method and path | Returns |
+| --- | --- |
+| `GET /health` | Database status and the newest reading's time |
+| `GET /stations?city=&state=&limit=&offset=` | Stations, filtered, 50 a page (max 200) |
+| `GET /stations/{id}/latest` | The newest reading of each pollutant at one station |
+| `GET /cities/{city}/trend?pollutant=NO2&hours=24` | Hourly city averages over the last N hours (max 168) |
+
+Every endpoint except `/health` needs an API key in the `X-API-Key` header. A missing,
+wrong or revoked key gets `401`; going over the key's limit gets `429` with a
+`Retry-After` header.
+
+Interactive docs: `http://127.0.0.1:8000/docs` (use **Authorize** to enter a key).
+
+## API keys
+
+```powershell
+python -m scripts.manage_keys create demo --rpm 30   # prints the key once
+python -m scripts.manage_keys list
+python -m scripts.manage_keys revoke demo
+```
+
+Only a SHA-256 hash of each key is stored, in `assistant.api_key`. The rate limit is a
+60-second sliding window per key, kept in the server's memory.
+
+Values keep the source's units, which are **unverified** (they may be AQI sub-indices).
+Every reading response says so. `NA` in the source is `null` here.
+
+## Safety: three locks on the database
+
+1. The API logs in as `aqi_reader`, which has only `SELECT` grants.
+2. That role is read-only by default and has a 5-second statement timeout.
+3. The API's connection string sets the same two settings again.
+
+User input is always passed as query parameters, never pasted into SQL.
+
+## Run it
+
+Needs Project 1's `aqi_postgres` container running with data loaded.
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+pip install -r requirements.txt -r requirements-dev.txt
+copy .env.example .env        # then fill in the passwords
+python scripts/create_reader.py   # runs sql/001-002, sets aqi_reader's password
+python -m scripts.manage_keys create me
+uvicorn app.main:app --reload
+```
+
+## LLM provider
+
+`app/llm.py` talks to any OpenAI-style chat API over plain HTTPS (`httpx`), with retries,
+a timeout, a daily call budget and JSON answers checked by Pydantic. Set in `.env`:
+
+| `LLM_PROVIDER` | Cost | Notes |
+| --- | --- | --- |
+| `fake` (default) | ₹0 | Used by every test and by CI; no key |
+| `groq` | ₹0 on the free plan | Key from console.groq.com; default model `openai/gpt-oss-20b` |
+| `gemini` | ₹0 on the free tier | Key from Google AI Studio; set `LLM_MODEL`; free-tier prompts may be used by Google |
+
+## Tests
+
+```powershell
+python -m pytest -v      # makes and drops its own throwaway database
+ruff check app scripts tests
+```
+
+`tests/schema/` is a copy of Project 1's `sql/001`–`005`, so tests and CI do not need the
+other repository.
