@@ -2,6 +2,7 @@
 
 import psycopg
 import pytest
+
 from app.auth import KEY_PREFIX, RateLimiter, hash_key, new_key
 from scripts.manage_keys import create_key, list_keys, revoke_key
 

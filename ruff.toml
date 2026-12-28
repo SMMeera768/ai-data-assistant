@@ -1,9 +1,13 @@
 # Code checks run by `ruff check` locally and in GitHub Actions.
 line-length = 110
 target-version = "py312"
-src = ["app", "scripts", "tests"]
+src = ["."]
 
 [lint]
 # E/W: style errors, F: real bugs such as unused imports or undefined names,
 # I: import order, B: common bug patterns.
 select = ["E", "F", "W", "I", "B"]
+
+[lint.isort]
+# Our own packages, so imports sort the same on every machine.
+known-first-party = ["app", "scripts", "tests"]

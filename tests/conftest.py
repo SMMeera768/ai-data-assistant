@@ -10,6 +10,7 @@ import pytest
 from dotenv import load_dotenv
 from fastapi.testclient import TestClient
 from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
 from scripts.create_reader import create_reader, owner_conninfo
 
 SCHEMA_DIR = Path(__file__).parent / "schema"

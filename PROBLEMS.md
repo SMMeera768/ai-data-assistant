@@ -37,3 +37,12 @@
 | The laptop shell cannot reach the `aqi_postgres` Docker container | The shell is a separate Linux system; its `localhost` is not Windows' `localhost` | A PostgreSQL 16 from the `pgserver` pip package inside that shell, loaded with Project 1's same 4 snapshots |
 | `pkill -f uvicorn` stopped the whole command | The pattern also matched the shell running the command | Stop the server by its own process instead |
 | git needs to delete its lock files | Deleting in connected folders is off by default | One permission for `H:\ai-data-assistant`; nothing else is deleted |
+
+## Step 4: questions to checked SQL
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| A test showed a comment could carry text such as `; DELETE ...` into the final SQL | sqlglot keeps comments when it writes SQL back out | `sql(comments=False)`: comments are dropped; harmless anyway, but nothing should hide in the output |
+| The retry test saw the second prompt inside the first recorded call | `messages += [...]` changed the same list the fake model had stored | Build a new list (`[*messages, ...]`) for the retry |
+| sqlglot printed a warning for `SET ROLE ...` | It parses unknown statements as a generic `Command` and warns | Its logger is set to ERROR; `Command` is refused by the checker anyway |
+| No real model has written SQL yet | No free API key in `.env` yet | The flow is tested with a fake model; the real check runs with `scripts/ask.py` once the key is added |

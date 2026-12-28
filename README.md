@@ -13,7 +13,7 @@ the database.
 | 1 | FastAPI read-only API, `aqi_reader` database role | Done |
 | 2 | API keys and rate limiting | Done |
 | 3 | LLM client (free provider, fake model for tests) | Done |
-| 4 | Text-to-SQL with guardrails (sqlglot) | Not started |
+| 4 | Text-to-SQL with guardrails (sqlglot) | Done |
 | 5 | RAG over project notes with pgvector | Not started |
 | 6 | `/ask` endpoint: route each question to SQL or RAG | Not started |
 | 7 | Evaluation set run in CI | Not started |
@@ -29,6 +29,7 @@ the database.
 | `GET /stations?city=&state=&limit=&offset=` | Stations, filtered, 50 a page (max 200) |
 | `GET /stations/{id}/latest` | The newest reading of each pollutant at one station |
 | `GET /cities/{city}/trend?pollutant=NO2&hours=24` | Hourly city averages over the last N hours (max 168) |
+| `POST /query` `{"question": "..."}` | The LLM writes SQL, the SQL is checked, then run read-only: returns the SQL, columns and rows |
 
 Every endpoint except `/health` needs an API key in the `X-API-Key` header. A missing,
 wrong or revoked key gets `401`; going over the key's limit gets `429` with a
@@ -71,6 +72,23 @@ python scripts/create_reader.py   # runs sql/001-002, sets aqi_reader's password
 python -m scripts.manage_keys create me
 uvicorn app.main:app --reload
 ```
+
+## Questions in English (Step 4)
+
+```powershell
+python -m scripts.ask "Which 5 stations had the highest PM2.5 in the latest hour?"
+```
+
+The model's SQL must pass `app/sql_guard.py` before it runs:
+
+- exactly one statement, and it must be a `SELECT` (or `UNION` of them)
+- no `INSERT`/`UPDATE`/`DELETE`/DDL anywhere, including inside `WITH`; no `INTO`, `FOR UPDATE`, `SET`, `COPY`
+- only these tables: the `v_` views, `mv_station_daily`, `dim_station`, `dim_pollutant`, `fact_reading`
+- no `pg_*` functions (`pg_sleep`, `pg_read_file`...), `dblink`, `set_config`, `query_to_xml`
+- `LIMIT 200` added when missing or larger; comments removed
+
+It then runs in a `READ ONLY` transaction with a 3-second timeout, as `aqi_reader`. If
+the check or the database rejects the SQL, the model sees the error once and tries again.
 
 ## LLM provider
 

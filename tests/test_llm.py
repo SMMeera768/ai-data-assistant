@@ -6,6 +6,8 @@ from datetime import date
 
 import httpx
 import pytest
+from pydantic import BaseModel
+
 from app.llm import (
     DailyBudget,
     FakeLLM,
@@ -14,7 +16,6 @@ from app.llm import (
     client_from_env,
     complete_json,
 )
-from pydantic import BaseModel
 
 SECRET = "gsk_test_secret_value"
 

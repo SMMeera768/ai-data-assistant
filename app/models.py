@@ -59,3 +59,21 @@ class CityTrend(BaseModel):
     pollutant: str
     unit_note: str = UNIT_NOTE
     hours: list[CityHour]
+
+
+class AskBody(BaseModel):
+    question: str = Field(
+        min_length=3, max_length=500, examples=["Which 5 stations had the highest PM2.5 in the latest hour?"]
+    )
+
+
+class QueryAnswer(BaseModel):
+    question: str
+    sql: str | None = Field(description="The checked SQL that ran; null if the question can't be answered")
+    explanation: str
+    columns: list[str]
+    rows: list[list]
+    row_count: int
+    attempts: int = Field(description="1, or 2 if the first SQL was rejected and the model fixed it")
+    limit_added: bool
+    unit_note: str = UNIT_NOTE

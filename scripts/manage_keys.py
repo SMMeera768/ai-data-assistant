@@ -10,10 +10,10 @@ A new key is printed once and never stored; only its hash goes into the database
 import argparse
 
 import psycopg
-from app.auth import hash_key, new_key
 from dotenv import load_dotenv
 from psycopg.rows import dict_row
 
+from app.auth import hash_key, new_key
 from scripts.create_reader import owner_conninfo
 
 

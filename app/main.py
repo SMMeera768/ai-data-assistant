@@ -1,6 +1,6 @@
 """A read-only HTTP API over the Project 1 air-quality database.
 
-Steps 1-2: read-only endpoints, API keys and rate limits.
+Steps 1-4: read-only endpoints, API keys, rate limits, and questions answered with checked SQL.
 
 Run:  uvicorn app.main:app --reload    then open http://127.0.0.1:8000/docs
 """
@@ -17,7 +17,10 @@ from psycopg_pool import ConnectionPool
 from app.auth import Caller, RateLimiter, find_caller, retry_after_header
 from app.config import load_settings
 from app.db import open_pool
-from app.models import CityTrend, Health, Station, StationLatest, StationPage
+from app.llm import client_from_env
+from app.models import AskBody, CityTrend, Health, QueryAnswer, Station, StationLatest, StationPage
+from app.text_to_sql import QueryFailed
+from app.text_to_sql import answer as answer_question
 
 POLLUTANTS = {"PM2.5", "PM10", "NO2", "SO2", "CO", "OZONE", "NH3"}
 
@@ -28,13 +31,14 @@ async def lifespan(app: FastAPI):
     pool = open_pool(load_settings())
     app.state.pool = pool
     app.state.limiter = RateLimiter()
+    app.state.llm = client_from_env()
     yield
     pool.close()
 
 
 app = FastAPI(
     title="AI Data Assistant API",
-    version="0.2.0",
+    version="0.4.0",
     summary="Read-only access to India's hourly air-quality readings (CPCB via data.gov.in).",
     lifespan=lifespan,
 )
@@ -157,6 +161,26 @@ def city_trend(
             (city, pollutant, hours),
         ).fetchall()
     return CityTrend(city=city, pollutant=pollutant, hours=rows)
+
+
+@api.post("/query", response_model=QueryAnswer)
+def query(body: AskBody, request: Request, pool: Pool):
+    """Ask a question in English. The LLM writes SQL, the SQL is checked, then run read-only."""
+    with pool.connection() as conn:
+        try:
+            result = answer_question(body.question, request.app.state.llm, conn)
+        except QueryFailed as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+    return QueryAnswer(
+        question=result.question,
+        sql=result.sql,
+        explanation=result.explanation,
+        columns=result.columns,
+        rows=result.rows,
+        row_count=len(result.rows),
+        attempts=result.attempts,
+        limit_added=result.limit_added,
+    )
 
 
 app.include_router(api)
