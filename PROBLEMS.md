@@ -28,3 +28,12 @@
 | Groq's free plan allows about 100 calls a day | Free-tier limit | `DailyBudget` stops at 90 calls, so a demo never hits the provider's cap mid-way |
 | Provider error messages can repeat request details | Some APIs echo the request in their error body | Errors keep only the HTTP status code; a test checks the key never appears |
 | `httpx` was only a test dependency | Step 1 used it only through FastAPI's TestClient | Moved to `requirements.txt`, since the app now uses it |
+
+## Running on the laptop
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| Claude's laptop shell could not start | It needs about 17 GB free on C:, which had 15.8 GB | Space was freed on C:; the shell then installed itself |
+| The laptop shell cannot reach the `aqi_postgres` Docker container | The shell is a separate Linux system; its `localhost` is not Windows' `localhost` | A PostgreSQL 16 from the `pgserver` pip package inside that shell, loaded with Project 1's same 4 snapshots |
+| `pkill -f uvicorn` stopped the whole command | The pattern also matched the shell running the command | Stop the server by its own process instead |
+| git needs to delete its lock files | Deleting in connected folders is off by default | One permission for `H:\ai-data-assistant`; nothing else is deleted |
