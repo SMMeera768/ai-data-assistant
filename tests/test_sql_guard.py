@@ -78,3 +78,13 @@ def test_tables_are_reported():
     assert check_sql("SELECT * FROM v_reading JOIN dim_station USING (station_id)").tables == (
         "dim_station", "v_reading",
     )
+
+
+def test_desc_order_puts_na_last():
+    sql = check_sql("SELECT station_name, avg_value FROM v_reading ORDER BY avg_value DESC LIMIT 5").sql
+    assert "DESC NULLS LAST" in sql
+
+
+def test_explicit_nulls_first_is_kept_and_asc_is_unchanged():
+    assert "NULLS LAST" not in check_sql("SELECT * FROM v_reading ORDER BY avg_value DESC NULLS FIRST").sql
+    assert "NULLS LAST" not in check_sql("SELECT * FROM v_reading ORDER BY avg_value").sql

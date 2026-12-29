@@ -30,6 +30,7 @@ Rules:
   "Latest" or "now" means the newest observed_at in the data, not the clock: use
   (SELECT MAX(observed_at) FROM fact_reading).
 - avg_value, min_value, max_value are NULL when the source said NA. Never treat NULL as 0.
+  For "highest", "top" or "worst" questions, add "avg_value IS NOT NULL" so NA readings are left out.
 - Units are unverified (possibly AQI sub-indices), so never call a value a concentration
   or give it an AQI category such as "good" or "severe".
 - City and state names: match with ILIKE, e.g. city ILIKE 'coimbatore'.

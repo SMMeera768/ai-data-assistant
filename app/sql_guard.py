@@ -98,6 +98,13 @@ def check_sql(sql: str) -> CheckedSQL:
     if not tables:
         raise UnsafeSQL("The query must read at least one allowed table.")
 
+    # PostgreSQL sorts NULL first in DESC order, so "top 5 highest" would return 5 missing
+    # (NA) readings. Put NULLs last unless the query asked for NULLS FIRST on purpose.
+    if "nulls first" not in sql.lower():
+        for order in tree.find_all(exp.Ordered):
+            if order.args.get("desc"):
+                order.set("nulls_first", False)
+
     # Add LIMIT 200 when missing, too big, or not a plain number.
     limit = tree.args.get("limit")
     value = limit.expression if limit is not None else None
