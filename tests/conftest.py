@@ -66,6 +66,7 @@ def app_client(test_db):
     """A client with no API key. The pool opens and closes with the "with" block."""
     os.environ["POSTGRES_DB"] = test_db["name"]
     os.environ["AQI_READER_PASSWORD"] = READER_PASSWORD
+    os.environ["LLM_PROVIDER"] = "fake"  # tests never call a real model, even if .env says groq
     from app.main import app
 
     with TestClient(app) as c:
