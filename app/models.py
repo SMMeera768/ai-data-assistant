@@ -91,3 +91,16 @@ class DocAnswerOut(BaseModel):
     question: str
     answer: str
     sources: list[DocSource]
+
+
+class AssistantAnswer(BaseModel):
+    question: str
+    route: str = Field(description="data, notes, both or other")
+    reason: str
+    answer: str
+    sql: str | None = None
+    columns: list[str] = []
+    rows: list[list] = []
+    sources: list[DocSource] = []
+    llm_calls: int = Field(description="Model calls this answer used (free tier: about 100 a day)")
+    unit_note: str = UNIT_NOTE

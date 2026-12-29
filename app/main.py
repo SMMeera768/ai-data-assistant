@@ -15,13 +15,15 @@ from fastapi.responses import JSONResponse
 from fastapi.security import APIKeyHeader
 from psycopg_pool import ConnectionPool
 
+from app.assistant import ask as ask_assistant
 from app.auth import Caller, RateLimiter, find_caller, retry_after_header
 from app.config import load_settings
 from app.db import open_pool
 from app.embeddings import embedder_from_env
-from app.llm import client_from_env
+from app.llm import LLMError, client_from_env
 from app.models import (
     AskBody,
+    AssistantAnswer,
     CityTrend,
     DocAnswerOut,
     DocSource,
@@ -52,7 +54,7 @@ async def lifespan(app: FastAPI):
 
 app = FastAPI(
     title="AI Data Assistant API",
-    version="0.5.0",
+    version="0.6.0",
     summary="Read-only access to India's hourly air-quality readings (CPCB via data.gov.in).",
     lifespan=lifespan,
 )
@@ -213,6 +215,33 @@ def explain(body: AskBody, request: Request, pool: Pool):
             DocSource(n=i, source=h.source, heading=h.heading, found_by=h.found_by, excerpt=h.content[:300])
             for i, h in enumerate(result.sources, start=1)
         ],
+    )
+
+
+@api.post("/ask", response_model=AssistantAnswer)
+def ask(body: AskBody, request: Request, pool: Pool):
+    """Ask anything. A router sends the question to the data (SQL), the notes (RAG), or both,
+    and the reply says which, with the SQL, rows and sources it used."""
+    with pool.connection() as conn:
+        try:
+            reply = ask_assistant(body.question, request.app.state.llm, conn, request.app.state.embedder)
+        except QueryFailed as exc:
+            raise HTTPException(status_code=422, detail=str(exc)) from exc
+        except LLMError as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return AssistantAnswer(
+        question=reply.question,
+        route=reply.route,
+        reason=reply.reason,
+        answer=reply.answer,
+        sql=reply.sql,
+        columns=reply.columns,
+        rows=reply.rows,
+        sources=[
+            DocSource(n=i, source=h.source, heading=h.heading, found_by=h.found_by, excerpt=h.content[:300])
+            for i, h in enumerate(reply.sources, start=1)
+        ],
+        llm_calls=reply.calls,
     )
 
 

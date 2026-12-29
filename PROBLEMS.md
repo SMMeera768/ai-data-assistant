@@ -56,3 +56,11 @@
 | Sources were listed even when the answer was "the notes don't cover that" | Search always returns its best matches, even weak ones | Sources are dropped when the model says the notes don't cover the question |
 | The keyword search missed "never 0" for a question about "zero" | Full-text search matches words, not meaning | This is what vector search is for: it runs once `EMBED_PROVIDER=gemini` is set |
 | The laptop's PostgreSQL printed its whole log on a slow start | `pgserver` shows the log when starting takes over 10 s | Harmless; the server started and the answers ran |
+
+## Step 6: one /ask endpoint with a router
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| A "both" answer invented a reason for NA readings ("sensor offline, maintenance") | The notes search found nothing, and the data summary filled the gap from general knowledge | The summary may only state what the rows show; when the notes don't cover the "why", the answer says so |
+| The notes search missed the NA explanation for a two-part question | The numbers part of the question ("which 3 states...") diluted the keyword match | The router also returns `notes_question`, the "why" part alone, and the notes are searched with that |
+| A "both" question costs 5 model calls | Route, SQL, summary, notes and combine are separate calls | Each answer reports `llm_calls`; the daily budget of 90 still protects the free plan |

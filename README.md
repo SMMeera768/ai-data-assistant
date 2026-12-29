@@ -15,7 +15,7 @@ the database.
 | 3 | LLM client (free provider, fake model for tests) | Done |
 | 4 | Text-to-SQL with guardrails (sqlglot) | Done |
 | 5 | RAG over project notes with pgvector | Done |
-| 6 | `/ask` endpoint: route each question to SQL or RAG | Not started |
+| 6 | `/ask` endpoint: route each question to SQL or RAG | Done |
 | 7 | Evaluation set run in CI | Not started |
 | 8 | MCP server | Not started |
 | 9 | Streamlit chat page | Not started |
@@ -31,6 +31,7 @@ the database.
 | `GET /cities/{city}/trend?pollutant=NO2&hours=24` | Hourly city averages over the last N hours (max 168) |
 | `POST /query` `{"question": "..."}` | The LLM writes SQL, the SQL is checked, then run read-only: returns the SQL, columns and rows |
 | `POST /explain` `{"question": "..."}` | Answers questions about the project from its own notes, citing numbered sources |
+| `POST /ask` `{"question": "..."}` | **Start here.** Routes the question to the data, the notes, both, or declines; returns the answer, route, SQL, rows, sources and model calls used |
 
 Every endpoint except `/health` needs an API key in the `X-API-Key` header. A missing,
 wrong or revoked key gets `401`; going over the key's limit gets `429` with a
@@ -73,6 +74,20 @@ python scripts/create_reader.py   # runs sql/001-002, sets aqi_reader's password
 python -m scripts.manage_keys create me
 uvicorn app.main:app --reload
 ```
+
+## One endpoint for everything (Step 6)
+
+```powershell
+python -m scripts.ask "Which city had the highest average NO2 in the latest hour?"
+python -m scripts.ask "Which 3 states have the most stations, and why might some readings be NA?"
+```
+
+| Route | When | Model calls |
+| --- | --- | --- |
+| `data` | Numbers from the readings | 3 (route, SQL, summary) |
+| `notes` | How or why the project works | 2 (route, answer) |
+| `both` | Numbers and an explanation | 5 (route, SQL, summary, notes, combine) |
+| `other` | Anything else | 1 (route) |
 
 ## Questions in English (Step 4)
 
