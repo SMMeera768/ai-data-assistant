@@ -16,7 +16,7 @@ the database.
 | 4 | Text-to-SQL with guardrails (sqlglot) | Done |
 | 5 | RAG over project notes with pgvector | Done |
 | 6 | `/ask` endpoint: route each question to SQL or RAG | Done |
-| 7 | Evaluation set run in CI | Not started |
+| 7 | Evaluation set run in CI | Done (router layer still to run) |
 | 8 | MCP server | Not started |
 | 9 | Streamlit chat page | Not started |
 | 10 | Docker image and deployment | Not started (deploy waits on AWS) |
@@ -88,6 +88,21 @@ python -m scripts.ask "Which 3 states have the most stations, and why might some
 | `notes` | How or why the project works | 2 (route, answer) |
 | `both` | Numbers and an explanation | 5 (route, SQL, summary, notes, combine) |
 | `other` | Anything else | 1 (route) |
+
+## Evaluation (Step 7)
+
+32 questions with known answers in `evals/cases.json`, scored in five layers. Latest scores
+are in [`evals/REPORT.md`](evals/REPORT.md); every scored answer is kept in `evals/runs/`.
+
+```powershell
+python -m scripts.run_evals                  # all layers; resumes where it stopped
+python -m scripts.run_evals --layers sql     # one layer
+python -m scripts.run_evals --rescore        # re-check saved SQL answers, no model calls
+```
+
+SQL answers are scored by running the model's query and a gold query and comparing results
+(extra columns and rounding allowed). CI checks that every gold query passes the guard and
+runs, and tests the scorer itself; the live runs use the real model.
 
 ## Questions in English (Step 4)
 

@@ -64,3 +64,17 @@
 | A "both" answer invented a reason for NA readings ("sensor offline, maintenance") | The notes search found nothing, and the data summary filled the gap from general knowledge | The summary may only state what the rows show; when the notes don't cover the "why", the answer says so |
 | The notes search missed the NA explanation for a two-part question | The numbers part of the question ("which 3 states...") diluted the keyword match | The router also returns `notes_question`, the "why" part alone, and the notes are searched with that |
 | A "both" question costs 5 model calls | Route, SQL, summary, notes and combine are separate calls | Each answer reports `llm_calls`; the daily budget of 90 still protects the free plan |
+
+## Step 7: evaluation
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| "Which station had the highest PM10?" was scored wrong | The model ranked by max_value; the convention everywhere else is avg_value | Prompt rule: a station's value is avg_value unless the question says minimum or maximum. SQL score 13/14 to 14/14 |
+| A correct NA percentage (7.56) was scored wrong against 7.6 | The view rounds to one decimal; the model computed it itself | The scorer allows rounding differences; `--rescore` re-checks saved answers without model calls |
+| One test question was unfair | The notes say what the rate limit is, not why it slides, so "not covered" was right | Rewrote the question ("What kind of rate limit does the API use?") |
+| An expected-source list was too loose | "Transform" also matched an unrelated Step 4 section | Narrowed it to the sections that actually answer the question |
+| Running the tests changed the real `aqi_reader` password | A role belongs to the whole PostgreSQL server, test databases included | Tests reuse the password from `.env` when it is set |
+| Groq answered HTTP 400 on the prompt-injection question | Groq rejects its own output when the model's JSON is invalid (`json_validate_failed`) | That one error is retried without JSON mode; errors now show the provider's error code |
+| Changing the SQL prompt would re-run every layer | Saved results were tied to one hash of all prompts | Each layer is tied to its own prompts and to the case text |
+| 2 of 10 notes questions miss the right note | Keyword search matches words, not meaning ("stop the AI deleting data" vs "read-only") | Measured and recorded; vector search with Gemini embeddings is the fix. Ignoring common words was tried and did not help |
+| The router layer is not run yet | 32 more model calls would pass the free plan's daily limit | The runner resumes later; the report shows only the layers run |

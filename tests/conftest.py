@@ -14,7 +14,10 @@ from psycopg.conninfo import conninfo_to_dict, make_conninfo
 from scripts.create_reader import create_reader, owner_conninfo
 
 SCHEMA_DIR = Path(__file__).parent / "schema"
-READER_PASSWORD = "test-only-reader-pw"
+# aqi_reader is one role for the whole PostgreSQL server, test databases included. Reuse the
+# real password when .env has one, so running the tests never locks the real API out.
+load_dotenv()
+READER_PASSWORD = os.environ.get("AQI_READER_PASSWORD") or "test-only-reader-pw"
 
 SEED = """
 INSERT INTO dim_station (station_id, station_name, city, state, latitude, longitude) VALUES

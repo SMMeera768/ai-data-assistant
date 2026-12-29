@@ -35,6 +35,7 @@ def test_reader_has_statement_timeout(test_db):
 
 def test_running_setup_twice_is_safe(test_db):
     from scripts.create_reader import create_reader
+    from tests.conftest import READER_PASSWORD
 
-    create_reader(test_db["owner"], "test-only-reader-pw")
-    create_reader(test_db["owner"], "test-only-reader-pw")
+    create_reader(test_db["owner"], READER_PASSWORD)
+    create_reader(test_db["owner"], READER_PASSWORD)

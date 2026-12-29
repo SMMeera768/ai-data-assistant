@@ -174,3 +174,26 @@ def test_client_from_env(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "other")
     with pytest.raises(LLMError, match="fake, groq or gemini"):
         client_from_env()
+
+
+def test_groq_invalid_json_400_is_retried_without_json_mode():
+    bodies = []
+
+    def handler(request):
+        body = json.loads(request.content)
+        bodies.append(body)
+        if "response_format" in body:
+            return httpx.Response(400, json={"error": {"code": "json_validate_failed", "message": "..."}})
+        return httpx.Response(200, json=ok_body('{"route": "other"}'))
+
+    client, _ = make_client(handler)
+    assert client.complete([{"role": "user", "content": "x"}], json_mode=True).text == '{"route": "other"}'
+    assert "response_format" in bodies[0] and "response_format" not in bodies[1]
+
+
+def test_error_code_is_shown_but_not_the_message():
+    client, _ = make_client(lambda r: httpx.Response(
+        400, json={"error": {"code": "context_length_exceeded", "message": f"echo {SECRET}"}}))
+    with pytest.raises(LLMError) as info:
+        client.complete([{"role": "user", "content": "x"}])
+    assert "context_length_exceeded" in str(info.value) and SECRET not in str(info.value)

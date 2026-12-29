@@ -109,9 +109,15 @@ class OpenAICompatibleClient:
                 self._sleep(min(float(wait), 30.0) if wait and wait.isdigit() else 2**attempt)
                 continue
             break
+        if response.status_code == 400 and json_mode and _error_code(response) == "json_validate_failed":
+            # Groq refuses its own output when the model's JSON is invalid. Ask again without
+            # JSON mode: complete_json() still checks the answer.
+            return self.complete(messages, json_mode=False)
         if response.status_code != 200:
-            # Only the status code: provider error bodies can echo request details.
-            raise LLMError(f"The model provider answered with HTTP {response.status_code}.")
+            # The status and the provider's short error code only: error messages can echo the request.
+            code = _error_code(response)
+            raise LLMError(f"The model provider answered with HTTP {response.status_code}"
+                           + (f" ({code})." if code else "."))
         data = response.json()
         usage = data.get("usage") or {}
         return LLMReply(
@@ -121,6 +127,14 @@ class OpenAICompatibleClient:
             completion_tokens=usage.get("completion_tokens", 0),
             latency_ms=(time.perf_counter() - started) * 1000,
         )
+
+
+def _error_code(response: httpx.Response) -> str | None:
+    try:
+        code = response.json().get("error", {}).get("code")
+    except ValueError:
+        return None
+    return code if isinstance(code, str) and code.replace("_", "").isalnum() and len(code) < 60 else None
 
 
 @dataclass
