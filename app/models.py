@@ -77,3 +77,17 @@ class QueryAnswer(BaseModel):
     attempts: int = Field(description="1, or 2 if the first SQL was rejected and the model fixed it")
     limit_added: bool
     unit_note: str = UNIT_NOTE
+
+
+class DocSource(BaseModel):
+    n: int = Field(description="The number the answer cites, as [n]")
+    source: str
+    heading: str
+    found_by: list[str] = Field(description="keyword, vector, or both")
+    excerpt: str
+
+
+class DocAnswerOut(BaseModel):
+    question: str
+    answer: str
+    sources: list[DocSource]

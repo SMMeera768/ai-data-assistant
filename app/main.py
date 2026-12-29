@@ -1,6 +1,7 @@
 """A read-only HTTP API over the Project 1 air-quality database.
 
-Steps 1-4: read-only endpoints, API keys, rate limits, and questions answered with checked SQL.
+Steps 1-5: read-only endpoints, API keys, rate limits, questions answered with checked SQL,
+and questions about the project answered from its notes (RAG).
 
 Run:  uvicorn app.main:app --reload    then open http://127.0.0.1:8000/docs
 """
@@ -17,8 +18,20 @@ from psycopg_pool import ConnectionPool
 from app.auth import Caller, RateLimiter, find_caller, retry_after_header
 from app.config import load_settings
 from app.db import open_pool
+from app.embeddings import embedder_from_env
 from app.llm import client_from_env
-from app.models import AskBody, CityTrend, Health, QueryAnswer, Station, StationLatest, StationPage
+from app.models import (
+    AskBody,
+    CityTrend,
+    DocAnswerOut,
+    DocSource,
+    Health,
+    QueryAnswer,
+    Station,
+    StationLatest,
+    StationPage,
+)
+from app.rag import DocsFailed, answer_from_docs
 from app.text_to_sql import QueryFailed
 from app.text_to_sql import answer as answer_question
 
@@ -32,13 +45,14 @@ async def lifespan(app: FastAPI):
     app.state.pool = pool
     app.state.limiter = RateLimiter()
     app.state.llm = client_from_env()
+    app.state.embedder = embedder_from_env()
     yield
     pool.close()
 
 
 app = FastAPI(
     title="AI Data Assistant API",
-    version="0.4.0",
+    version="0.5.0",
     summary="Read-only access to India's hourly air-quality readings (CPCB via data.gov.in).",
     lifespan=lifespan,
 )
@@ -180,6 +194,25 @@ def query(body: AskBody, request: Request, pool: Pool):
         row_count=len(result.rows),
         attempts=result.attempts,
         limit_added=result.limit_added,
+    )
+
+
+@api.post("/explain", response_model=DocAnswerOut)
+def explain(body: AskBody, request: Request, pool: Pool):
+    """Ask about the project itself (data source, units, problems, design). Answers come only
+    from the project notes, with numbered sources."""
+    with pool.connection() as conn:
+        try:
+            result = answer_from_docs(body.question, request.app.state.llm, conn, request.app.state.embedder)
+        except DocsFailed as exc:
+            raise HTTPException(status_code=502, detail=str(exc)) from exc
+    return DocAnswerOut(
+        question=result.question,
+        answer=result.answer,
+        sources=[
+            DocSource(n=i, source=h.source, heading=h.heading, found_by=h.found_by, excerpt=h.content[:300])
+            for i, h in enumerate(result.sources, start=1)
+        ],
     )
 
 

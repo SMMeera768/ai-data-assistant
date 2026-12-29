@@ -46,3 +46,13 @@
 | The retry test saw the second prompt inside the first recorded call | `messages += [...]` changed the same list the fake model had stored | Build a new list (`[*messages, ...]`) for the retry |
 | sqlglot printed a warning for `SET ROLE ...` | It parses unknown statements as a generic `Command` and warns | Its logger is set to ERROR; `Command` is refused by the checker anyway |
 | No real model has written SQL yet | No free API key in `.env` yet | The flow is tested with a fake model; the real check runs with `scripts/ask.py` once the key is added |
+
+## Step 5: answers from the project notes (RAG)
+
+| Problem | Cause | Fix |
+| --- | --- | --- |
+| `CREATE EXTENSION vector` failed in Claude's workspace | Only a superuser may create it | The owner was made a superuser there, as in Docker; the migration now skips vectors with a notice instead of failing |
+| A real answer said NA-to-NULL was "not yet implemented" | It retrieved a note written at Step 2, before Step 4 built it | The prompt says later steps and READMEs win over earlier notes; the live answer is now correct |
+| Sources were listed even when the answer was "the notes don't cover that" | Search always returns its best matches, even weak ones | Sources are dropped when the model says the notes don't cover the question |
+| The keyword search missed "never 0" for a question about "zero" | Full-text search matches words, not meaning | This is what vector search is for: it runs once `EMBED_PROVIDER=gemini` is set |
+| The laptop's PostgreSQL printed its whole log on a slow start | `pgserver` shows the log when starting takes over 10 s | Harmless; the server started and the answers ran |

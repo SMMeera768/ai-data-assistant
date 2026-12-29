@@ -14,7 +14,7 @@ the database.
 | 2 | API keys and rate limiting | Done |
 | 3 | LLM client (free provider, fake model for tests) | Done |
 | 4 | Text-to-SQL with guardrails (sqlglot) | Done |
-| 5 | RAG over project notes with pgvector | Not started |
+| 5 | RAG over project notes with pgvector | Done |
 | 6 | `/ask` endpoint: route each question to SQL or RAG | Not started |
 | 7 | Evaluation set run in CI | Not started |
 | 8 | MCP server | Not started |
@@ -30,6 +30,7 @@ the database.
 | `GET /stations/{id}/latest` | The newest reading of each pollutant at one station |
 | `GET /cities/{city}/trend?pollutant=NO2&hours=24` | Hourly city averages over the last N hours (max 168) |
 | `POST /query` `{"question": "..."}` | The LLM writes SQL, the SQL is checked, then run read-only: returns the SQL, columns and rows |
+| `POST /explain` `{"question": "..."}` | Answers questions about the project from its own notes, citing numbered sources |
 
 Every endpoint except `/health` needs an API key in the `X-API-Key` header. A missing,
 wrong or revoked key gets `401`; going over the key's limit gets `429` with a
@@ -89,6 +90,21 @@ The model's SQL must pass `app/sql_guard.py` before it runs:
 
 It then runs in a `READ ONLY` transaction with a 3-second timeout, as `aqi_reader`. If
 the check or the database rejects the SQL, the model sees the error once and tries again.
+
+## Questions about the project (Step 5, RAG)
+
+```powershell
+python -m scripts.ingest_docs        # split knowledge/*.md, README.md, PROBLEMS.md into chunks
+python -m scripts.explain "Why are the pollutant units unverified?"
+```
+
+Notes are stored in `assistant.doc_chunk` (125 chunks today). Search is **hybrid**:
+PostgreSQL full-text search plus pgvector cosine similarity, merged with reciprocal rank
+fusion. The model may answer only from the retrieved notes and must cite them as `[1]`.
+
+Vector search needs the `vector` extension: use the `pgvector/pgvector:pg16` Docker image
+and set `EMBED_PROVIDER=gemini` with a free `GEMINI_API_KEY`. Without it, keyword search
+alone still works.
 
 ## LLM provider
 
